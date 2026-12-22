@@ -1,7 +1,7 @@
 import io
 import os
 import re
-import glob
+from urllib.parse import quote_plus
 import numpy as np
 import pandas as pd
 import plotly.express as px
@@ -84,14 +84,24 @@ def parse_rating(val):
         return np.nan
 
 
+def buat_link_traveloka(nama_hotel):
+    query = quote_plus(f"site:traveloka.com {nama_hotel} Yogyakarta")
+    return f"https://www.google.com/search?q={query}"
+
+
+def buat_link_maps(nama_hotel):
+    query = quote_plus(f"{nama_hotel} Yogyakarta")
+    return f"https://www.google.com/maps/search/?api=1&query={query}"
+
+
 def auto_detect_csv():
-    patterns = ["*traveloka*.csv", "*penginapan*.csv", "*hotel*.csv", "*yogyakarta*.csv"]
-    found = []
-    for pat in patterns:
-        found.extend(glob.glob(pat))
-    for path in sorted(set(found)):
-        if "sepakbola" not in os.path.basename(path).lower():
-            return path
+    keywords = ("traveloka", "penginapan", "hotel", "yogyakarta")
+    base_dir = os.path.dirname(os.path.abspath(__file__))
+    for name in sorted(os.listdir(base_dir)):
+        lower_name = name.lower()
+        if lower_name.endswith(".csv") and "sepakbola" not in lower_name:
+            if any(key in lower_name for key in keywords):
+                return os.path.join(base_dir, name)
     return None
 
 
@@ -162,6 +172,9 @@ def load_and_preprocess(raw_bytes=None, file_path=None):
         df["Link"] = df[col_link].fillna("").astype(str).str.strip()
     else:
         df["Link"] = ""
+
+    df["Link Traveloka"] = df["Nama Hotel"].apply(buat_link_traveloka)
+    df["Link Maps"] = df["Nama Hotel"].apply(buat_link_maps)
 
     df["Harga_Log"] = np.log1p(df["Harga"])
     df = df.reset_index(drop=True)
@@ -296,7 +309,7 @@ with st.sidebar:
     if uploaded_file is not None:
         st.success(f"Menggunakan file unggahan: {uploaded_file.name}")
     elif default_csv is not None:
-        st.info(f"File lokal terdeteksi: {default_csv}")
+        st.info(f"File lokal terdeteksi: {os.path.basename(default_csv)}")
     else:
         st.warning("Belum ada CSV terdeteksi. Unggah file dataset terlebih dahulu.")
 
@@ -308,12 +321,12 @@ if uploaded_file is None and default_csv is None:
     st.markdown(
         """
         **Kolom utama yang dikenali otomatis:**
-        - `Nama Hotel`
-        - `Harga`
-        - `Wilayah`
-        - `Rating Angka` (opsional, nilai kosong otomatis diisi median)
-        - `Predikat` (opsional, untuk filter kualitas)
-        - `ID` & `Link` (opsional, metadata)
+- `Nama Hotel`
+- `Harga`
+- `Wilayah`
+- `Rating Angka` (opsional, nilai kosong otomatis diisi median)
+- `Predikat` (opsional, untuk filter kualitas)
+- `ID` & `Link` (opsional, metadata)
         """
     )
     st.stop()
@@ -442,7 +455,8 @@ with tab_profil:
             "Predikat",
             "Status Rating",
             "Skor Kemiripan",
-            "Link",
+            "Link Traveloka",
+            "Link Maps",
         ]].copy()
         display_df.insert(0, "Peringkat", range(1, len(display_df) + 1))
         display_df["Harga Formatted"] = display_df["Harga"].apply(format_rupiah)
@@ -458,7 +472,8 @@ with tab_profil:
                 "Predikat",
                 "Status Rating",
                 "Skor Kemiripan",
-                "Link",
+                "Link Traveloka",
+                "Link Maps",
             ]],
             use_container_width=True,
             hide_index=True,
@@ -471,7 +486,8 @@ with tab_profil:
                     max_value=1.0,
                     format="%.4f",
                 ),
-                "Link": st.column_config.LinkColumn("Tautan", display_text="Buka"),
+                "Link Traveloka": st.column_config.LinkColumn("Traveloka", display_text="Cari di Traveloka"),
+                "Link Maps": st.column_config.LinkColumn("Lokasi", display_text="Buka Maps"),
             },
         )
 
@@ -542,7 +558,8 @@ with tab_acuan:
             "Predikat",
             "Status Rating",
             "Skor Kemiripan",
-            "Link",
+            "Link Traveloka",
+            "Link Maps",
         ]].copy()
         ref_disp.insert(0, "Peringkat", range(1, len(ref_disp) + 1))
         ref_disp["Harga Formatted"] = ref_disp["Harga"].apply(format_rupiah)
@@ -556,7 +573,8 @@ with tab_acuan:
                 "Predikat",
                 "Status Rating",
                 "Skor Kemiripan",
-                "Link",
+                "Link Traveloka",
+                "Link Maps",
             ]],
             use_container_width=True,
             hide_index=True,
@@ -569,7 +587,8 @@ with tab_acuan:
                     max_value=1.0,
                     format="%.4f",
                 ),
-                "Link": st.column_config.LinkColumn("Tautan", display_text="Buka"),
+                "Link Traveloka": st.column_config.LinkColumn("Traveloka", display_text="Cari di Traveloka"),
+                "Link Maps": st.column_config.LinkColumn("Lokasi", display_text="Buka Maps"),
             },
         )
 
